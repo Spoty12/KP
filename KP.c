@@ -49,6 +49,22 @@ int readEvent(Event* event) {
     return 1;
 }
 
+// Чтение строки из стандартного ввода
+int readInputLine(char* input, int size) {
+    if (fgets(input, size, stdin) == NULL) {
+        return 0;
+    }
+
+    // Удаление символа переноса строки
+    char* newline = strchr(input, '\n');
+
+    if (newline != NULL) {
+        *newline = '\0';
+    }
+
+    return 1;
+}
+
 int main(void) {
     setlocale(LC_ALL, "Russian");
 
