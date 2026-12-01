@@ -26,6 +26,7 @@ typedef struct {
 
 // Объявления функций
 int readEvent(Event* event);
+int readInputLine(char* input, int size);
 int getTime(Event event);
 int isDuplicate(Event* events, int count, Event event);
 int shouldArchive(Event* events, int count);
@@ -38,12 +39,22 @@ int getTime(Event event) {
     return event.h * 60 + event.m;
 }
 
-// Чтение входных данных
+// Чтение входных данных и разбор записи события
 int readEvent(Event* event) {
     char input[256];
 
-    if (fgets(input, sizeof(input), stdin) == NULL) {
+    if (!readInputLine(input, sizeof(input))) {
         return 0;
+    }
+
+    // Разбор введённой строки
+    if (sscanf(input, "%d:%d %49s %d %d",
+        &event->h,
+        &event->m,
+        event->node,
+        &event->messages,
+        &event->size) != 5) {
+        return -1;
     }
 
     return 1;
