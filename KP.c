@@ -39,9 +39,13 @@ int getTime(Event event) {
     return event.h * 60 + event.m;
 }
 
-// Чтение входных данных и разбор записи события
+// Чтение входных данных и проверка корректности
 int readEvent(Event* event) {
     char input[256];
+
+    if (event == NULL) {
+        return -1;
+    }
 
     if (!readInputLine(input, sizeof(input))) {
         return 0;
@@ -54,6 +58,31 @@ int readEvent(Event* event) {
         event->node,
         &event->messages,
         &event->size) != 5) {
+        return -1;
+    }
+
+    // Проверка часов
+    if (event->h < 0 || event->h > 23) {
+        return -1;
+    }
+
+    // Проверка минут
+    if (event->m < 0 || event->m > 59) {
+        return -1;
+    }
+
+    // Проверка имени узла
+    if (strlen(event->node) == 0) {
+        return -1;
+    }
+
+    // Проверка количества сообщений
+    if (event->messages < 0) {
+        return -1;
+    }
+
+    // Проверка размера события
+    if (event->size < 0) {
         return -1;
     }
 
