@@ -30,6 +30,8 @@ int readInputLine(char* buffer, int size);
 int readEvent(Event* event);
 int isDuplicate(Event* events, int count, Event event);
 int shouldArchive(Event* events, int count);
+int filterDuplicates(Event* events, int count, Event* unique);
+int writeArchive(Event* events, int count);
 
 // Перевод времени в минуты
 int getTime(Event event) {
@@ -135,7 +137,7 @@ int shouldArchive(Event* events, int count) {
     // Вычисление временного интервала
     int interval = lastTime - firstTime;
 
-    // Проверка перехода через полночь
+    // Учитываем переход через полночь
     if (interval < 0) {
         interval += MINUTES_IN_DAY;
     }
@@ -146,6 +148,66 @@ int shouldArchive(Event* events, int count) {
     }
 
     return 0;
+}
+
+// Фильтрация повторяющихся событий
+int filterDuplicates(Event* events, int count, Event* unique) {
+
+    if (events == NULL || unique == NULL || count <= 0) {
+        return 0;
+    }
+
+    int uniqueCount = 0;
+
+    // Перебор всех событий
+    for (int i = 0; i < count; i++) {
+
+        // Проверка события на дубликат
+        if (!isDuplicate(unique, uniqueCount, events[i])) {
+
+            // Сохранение уникального события
+            unique[uniqueCount] = events[i];
+            uniqueCount++;
+        }
+    }
+
+    return uniqueCount;
+}
+
+// Запись событий в архивный файл
+int writeArchive(Event* events, int count) {
+
+    if (events == NULL || count <= 0) {
+        return 0;
+    }
+
+    // Открытие файла для добавления записей
+    FILE* file = fopen(ARCHIVE_FILE, "a");
+
+    if (file == NULL) {
+        printf("Ошибка открытия файла архива.\n");
+        return 0;
+    }
+
+    // Запись каждого события
+    for (int i = 0; i < count; i++) {
+
+        fprintf(
+            file,
+            "%02d:%02d %s %d %d\n",
+            events[i].h,
+            events[i].m,
+            events[i].node,
+            events[i].messages,
+            events[i].size
+        );
+    }
+
+    fclose(file);
+
+    printf("В архив записано событий: %d\n", count);
+
+    return 1;
 }
 
 int main(void) {
@@ -189,7 +251,7 @@ int main(void) {
 
         received++;
 
-        // Проверка события на дубликат
+        // Проверка на дубликат
         if (isDuplicate(events, count, event)) {
             duplicates++;
 
