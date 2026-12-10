@@ -15,13 +15,13 @@
 #define MINUTES_IN_DAY 1440
 #define ARCHIVE_FILE "archive.txt"
 
-// Структура для хранения информации о событии
+// Структура события
 typedef struct {
-    int h;                          // Часы
-    int m;                          // Минуты
-    char node[MAX_NODE_LENGTH];     // Имя узла
-    int messages;                   // Количество сообщений
-    int size;                       // Размер данных
+    int h;
+    int m;
+    char node[MAX_NODE_LENGTH];
+    int messages;
+    int size;
 } Event;
 
 // Прототипы функций
@@ -32,13 +32,14 @@ int isDuplicate(Event* events, int count, Event event);
 int shouldArchive(Event* events, int count);
 int filterDuplicates(Event* events, int count, Event* unique);
 int writeArchive(Event* events, int count);
+int processBuffer(Event* buffer, int count, int force);
 
 // Перевод времени в минуты
 int getTime(Event event) {
     return event.h * 60 + event.m;
 }
 
-// Чтение строки из консоли
+// Чтение строки
 int readInputLine(char* buffer, int size) {
     if (fgets(buffer, size, stdin) == NULL) {
         return 0;
@@ -50,8 +51,8 @@ int readInputLine(char* buffer, int size) {
     return 1;
 }
 
-// Чтение и проверка одного события
-// 1  - событие прочитано успешно
+// Чтение и проверка события
+// 1  - успешно
 // 0  - конец ввода
 // -1 - ошибка данных
 int readEvent(Event* event) {
@@ -61,7 +62,6 @@ int readEvent(Event* event) {
         return 0;
     }
 
-    // Разбор строки
     int result = sscanf(
         input,
         "%d:%d %49s %d %d",
@@ -72,18 +72,17 @@ int readEvent(Event* event) {
         &event->size
     );
 
-    // Проверка количества параметров
     if (result != 5) {
         return -1;
     }
 
-    // Проверка часов и минут
+    // Проверка времени
     if (event->h < 0 || event->h > 23 ||
         event->m < 0 || event->m > 59) {
         return -1;
     }
 
-    // Проверка количества сообщений и размера
+    // Проверка числовых значений
     if (event->messages < 0 || event->size < 0) {
         return -1;
     }
@@ -91,28 +90,24 @@ int readEvent(Event* event) {
     return 1;
 }
 
-// Проверка события на дубликат
+// Поиск дубликатов
 int isDuplicate(Event* events, int count, Event event) {
     int currentTime = getTime(event);
 
-    // Перебор ранее сохранённых событий
     for (int i = 0; i < count; i++) {
 
-        // Проверка совпадения узла и количества сообщений
         if (strcmp(events[i].node, event.node) == 0 &&
             events[i].messages == event.messages) {
 
             int previousTime = getTime(events[i]);
 
-            // Вычисление разницы во времени
             int difference = abs(currentTime - previousTime);
 
-            // Учитываем переход через полночь
+            // Учет перехода через полночь
             if (difference > MINUTES_IN_DAY / 2) {
                 difference = MINUTES_IN_DAY - difference;
             }
 
-            // Проверка временного интервала
             if (difference <= DUPLICATE_INTERVAL) {
                 return 1;
             }
@@ -125,29 +120,21 @@ int isDuplicate(Event* events, int count, Event event) {
 // Проверка условий архивирования
 int shouldArchive(Event* events, int count) {
 
-    // Проверка количества событий
     if (events == NULL || count < MIN_ARCHIVE_RECORDS) {
         return 0;
     }
 
-    // Получение времени первого и последнего события
     int firstTime = getTime(events[0]);
     int lastTime = getTime(events[count - 1]);
 
-    // Вычисление временного интервала
     int interval = lastTime - firstTime;
 
-    // Учитываем переход через полночь
+    // Учет перехода через полночь
     if (interval < 0) {
         interval += MINUTES_IN_DAY;
     }
 
-    // Проверка минимального временного интервала
-    if (interval >= ARCHIVE_INTERVAL) {
-        return 1;
-    }
-
-    return 0;
+    return interval >= ARCHIVE_INTERVAL;
 }
 
 // Фильтрация повторяющихся событий
@@ -159,13 +146,9 @@ int filterDuplicates(Event* events, int count, Event* unique) {
 
     int uniqueCount = 0;
 
-    // Перебор всех событий
     for (int i = 0; i < count; i++) {
 
-        // Проверка события на дубликат
         if (!isDuplicate(unique, uniqueCount, events[i])) {
-
-            // Сохранение уникального события
             unique[uniqueCount] = events[i];
             uniqueCount++;
         }
@@ -181,7 +164,6 @@ int writeArchive(Event* events, int count) {
         return 0;
     }
 
-    // Открытие файла для добавления записей
     FILE* file = fopen(ARCHIVE_FILE, "a");
 
     if (file == NULL) {
@@ -189,10 +171,11 @@ int writeArchive(Event* events, int count) {
         return 0;
     }
 
-    // Запись каждого события
+    int success = 1;
+
     for (int i = 0; i < count; i++) {
 
-        fprintf(
+        if (fprintf(
             file,
             "%02d:%02d %s %d %d\n",
             events[i].h,
@@ -200,20 +183,76 @@ int writeArchive(Event* events, int count) {
             events[i].node,
             events[i].messages,
             events[i].size
-        );
+        ) < 0) {
+            success = 0;
+            break;
+        }
     }
 
-    fclose(file);
+    if (fclose(file) != 0) {
+        success = 0;
+    }
+
+    if (!success) {
+        printf("Ошибка записи в архив.\n");
+        return 0;
+    }
 
     printf("В архив записано событий: %d\n", count);
 
     return 1;
 }
 
+// Обработка накопленных событий
+// force = 1 означает принудительную запись оставшихся событий
+// Возвращает количество записанных событий или -1 при ошибке
+int processBuffer(Event* buffer, int count, int force) {
+
+    if (buffer == NULL || count <= 0) {
+        return 0;
+    }
+
+    // Проверка условий архивирования
+    if (!force && !shouldArchive(buffer, count)) {
+        return 0;
+    }
+
+    // Выделение памяти для уникальных событий
+    Event* unique = (Event*)malloc(count * sizeof(Event));
+
+    if (unique == NULL) {
+        printf("Ошибка выделения памяти для фильтрации.\n");
+        return -1;
+    }
+
+    // Удаление повторяющихся записей
+    int uniqueCount = filterDuplicates(
+        buffer,
+        count,
+        unique
+    );
+
+    // Запись уникальных событий
+    int result = 0;
+
+    if (uniqueCount > 0) {
+        if (writeArchive(unique, uniqueCount)) {
+            result = uniqueCount;
+        }
+        else {
+            result = -1;
+        }
+    }
+
+    free(unique);
+
+    return result;
+}
+
 int main(void) {
     setlocale(LC_ALL, "RUS");
 
-    // Выделение памяти для массива событий
+    // Выделение памяти для событий
     Event* events = (Event*)malloc(
         MAX_EVENTS * sizeof(Event)
     );
@@ -223,17 +262,21 @@ int main(void) {
         return 1;
     }
 
-    int count = 0;       // Количество уникальных событий
-    int received = 0;    // Общее количество полученных событий
-    int duplicates = 0;  // Количество дубликатов
+    int count = 0;
+    int received = 0;
+    int duplicates = 0;
+    int invalid = 0;
+    int archived = 0;
+    int archivedCount = 0;
 
     printf("Программа обработки событий сервера\n");
     printf("Введите события в формате:\n");
     printf("ЧЧ:ММ узел сообщения размер\n");
-    printf("Для завершения ввода нажмите Ctrl+Z, затем Enter.\n\n");
+    printf("Для завершения нажмите Ctrl+Z, затем Enter.\n\n");
 
-    // Основной цикл чтения событий
+    // Основной цикл обработки событий
     while (count < MAX_EVENTS) {
+
         Event event;
 
         int result = readEvent(&event);
@@ -243,15 +286,16 @@ int main(void) {
             break;
         }
 
-        // Пропуск некорректной строки
+        // Обработка некорректной строки
         if (result == -1) {
-            printf("Ошибка ввода события. Строка пропущена.\n");
+            invalid++;
+            printf("Ошибка ввода. Событие пропущено.\n");
             continue;
         }
 
         received++;
 
-        // Проверка на дубликат
+        // Проверка на дубликат среди всех ранее принятых событий
         if (isDuplicate(events, count, event)) {
             duplicates++;
 
@@ -268,16 +312,66 @@ int main(void) {
         // Сохранение уникального события
         events[count] = event;
         count++;
+
+        // Количество событий, ожидающих архивирования
+        int pendingCount = count - archivedCount;
+
+        // Проверка условий автоматического архивирования
+        if (shouldArchive(
+            events + archivedCount,
+            pendingCount
+        )) {
+
+            int written = processBuffer(
+                events + archivedCount,
+                pendingCount,
+                0
+            );
+
+            if (written >= 0) {
+                archived += written;
+                archivedCount = count;
+            }
+        }
     }
 
-    // Вывод итоговой статистики
-    printf("\nОбработка завершена.\n");
-    printf("Получено событий: %d\n", received);
+    // Запись оставшихся событий при завершении ввода
+    int remaining = count - archivedCount;
+
+    if (remaining > 0) {
+
+        printf("\nЗапись оставшихся событий в архив...\n");
+
+        int written = processBuffer(
+            events + archivedCount,
+            remaining,
+            1
+        );
+
+        if (written >= 0) {
+            archived += written;
+            archivedCount = count;
+        }
+        else {
+            printf("Не удалось записать оставшиеся события.\n");
+        }
+    }
+
+    // Итоговая статистика
+    printf("\n========== ИТОГИ РАБОТЫ ==========\n");
+    printf("Получено корректных событий: %d\n", received);
     printf("Уникальных событий: %d\n", count);
     printf("Обнаружено дубликатов: %d\n", duplicates);
+    printf("Некорректных строк: %d\n", invalid);
+    printf("Записано в архив: %d\n", archived);
+    printf("Осталось неархивированных событий: %d\n",
+        count - archivedCount);
 
     // Освобождение памяти
     free(events);
+
+    printf("\nПамять освобождена.\n");
+    printf("Работа программы завершена.\n");
 
     return 0;
 }
