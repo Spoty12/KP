@@ -34,6 +34,94 @@ int filterDuplicates(Event* buffer, int count, Event* unique);
 int writeArchive(Event* events, int count);
 void processBuffer(Event* buffer, int count, int force);
 
+// Главная функция программы
+int main(void) {
+    setlocale(LC_ALL, "Russian");
+
+    // Выделение памяти для событий
+    Event* events = (Event*)malloc(MAX_EVENTS * sizeof(Event));
+    Event* buffer = (Event*)malloc(MAX_EVENTS * sizeof(Event));
+
+    if (events == NULL || buffer == NULL) {
+        printf("Ошибка выделения памяти!\n");
+
+        free(events);
+        free(buffer);
+
+        return 1;
+    }
+
+    int received = 0;
+    int duplicates = 0;
+    int archived = 0;
+    int bufferCount = 0;
+
+    printf("Программа обработки событий сервера.\n");
+    printf("Формат записи: час:минута узел сообщения размер\n");
+    printf("Пример: 12:30 server1 150 2048\n");
+    printf("Для завершения ввода нажмите Ctrl+Z, затем Enter.\n\n");
+
+    Event event;
+
+    while (received < MAX_EVENTS) {
+        int result = readEvent(&event);
+
+        // Завершение ввода
+        if (result == 0) {
+            break;
+        }
+
+        // Некорректная запись
+        if (result == -1) {
+            printf("Ошибка формата записи. Пропуск события.\n");
+            continue;
+        }
+
+        received++;
+
+        // Проверка дубликатов среди ранее полученных событий
+        if (isDuplicate(events, received - 1, event)) {
+            duplicates++;
+            continue;
+        }
+
+        // Сохранение уникального события
+        events[received - 1] = event;
+
+        buffer[bufferCount] = event;
+        bufferCount++;
+
+        // Проверка условий архивирования
+        if (shouldArchive(buffer, bufferCount)) {
+            if (writeArchive(buffer, bufferCount)) {
+                archived += bufferCount;
+                bufferCount = 0;
+            }
+        }
+    }
+
+    // Обработка оставшихся событий после завершения ввода
+    if (bufferCount > 0) {
+        if (writeArchive(buffer, bufferCount)) {
+            archived += bufferCount;
+        }
+    }
+
+    // Вывод итоговой статистики
+    printf("\nИтоговая статистика:\n");
+    printf("Получено событий: %d\n", received);
+    printf("Обнаружено дубликатов: %d\n", duplicates);
+    printf("Записано в архив: %d\n", archived);
+
+    // Освобождение памяти
+    free(events);
+    free(buffer);
+
+    printf("\nПрограмма завершена.\n");
+
+    return 0;
+}
+
 // Перевод времени в минуты
 int getTime(Event event) {
     return event.h * 60 + event.m;
@@ -216,91 +304,4 @@ void processBuffer(Event* buffer, int count, int force) {
     }
 
     free(unique);
-}
-
-int main(void) {
-    setlocale(LC_ALL, "Russian");
-
-    // Выделение памяти для событий
-    Event* events = (Event*)malloc(MAX_EVENTS * sizeof(Event));
-    Event* buffer = (Event*)malloc(MAX_EVENTS * sizeof(Event));
-
-    if (events == NULL || buffer == NULL) {
-        printf("Ошибка выделения памяти!\n");
-
-        free(events);
-        free(buffer);
-
-        return 1;
-    }
-
-    int received = 0;
-    int duplicates = 0;
-    int archived = 0;
-    int bufferCount = 0;
-
-    printf("Программа обработки событий сервера.\n");
-    printf("Формат записи: час:минута узел сообщения размер\n");
-    printf("Пример: 12:30 server1 150 2048\n");
-    printf("Для завершения ввода нажмите Ctrl+Z, затем Enter.\n\n");
-
-    Event event;
-
-    while (received < MAX_EVENTS) {
-        int result = readEvent(&event);
-
-        // Завершение ввода
-        if (result == 0) {
-            break;
-        }
-
-        // Некорректная запись
-        if (result == -1) {
-            printf("Ошибка формата записи. Пропуск события.\n");
-            continue;
-        }
-
-        received++;
-
-        // Проверка дубликатов среди ранее полученных событий
-        if (isDuplicate(events, received - 1, event)) {
-            duplicates++;
-            continue;
-        }
-
-        // Сохранение уникального события
-        events[received - 1] = event;
-
-        buffer[bufferCount] = event;
-        bufferCount++;
-
-        // Проверка условий архивирования
-        if (shouldArchive(buffer, bufferCount)) {
-            if (writeArchive(buffer, bufferCount)) {
-                archived += bufferCount;
-                bufferCount = 0;
-            }
-        }
-    }
-
-    // Обработка оставшихся событий после завершения ввода
-    if (bufferCount > 0) {
-        if (writeArchive(buffer, bufferCount)) {
-            archived += bufferCount;
-        }
-    }
-
-    // Вывод итоговой статистики
-    printf("\nИтоговая статистика:\n");
-    printf("Получено событий: %d\n", received);
-    printf("Обнаружено дубликатов: %d\n", duplicates);
-    printf("Записано в архив: %d\n", archived);
-
-    // Освобождение памяти
-    free(events);
-    free(buffer);
-
-    printf("\nПрограмма завершена.\n");
-
-    return 0;
 }

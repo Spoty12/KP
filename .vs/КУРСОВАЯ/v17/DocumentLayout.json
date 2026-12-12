@@ -1,0 +1,37 @@
+{
+  "Version": 1,
+  "WorkspaceRootPath": "C:\\Users\\artem\\source\\repos\\\u041A\u0423\u0420\u0421\u041E\u0412\u0410\u042F\\",
+  "Documents": [
+    {
+      "AbsoluteMoniker": "D:0:0:{708260B3-EE92-49F0-A688-AB781BEAAB47}|\u041A\u0423\u0420\u0421\u041E\u0412\u0410\u042F.vcxproj|C:\\Users\\artem\\source\\repos\\\u041A\u0423\u0420\u0421\u041E\u0412\u0410\u042F\\KP.c||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}",
+      "RelativeMoniker": "D:0:0:{708260B3-EE92-49F0-A688-AB781BEAAB47}|\u041A\u0423\u0420\u0421\u041E\u0412\u0410\u042F.vcxproj|solutionrelative:KP.c||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}"
+    }
+  ],
+  "DocumentGroupContainers": [
+    {
+      "Orientation": 0,
+      "VerticalTabListWidth": 256,
+      "DocumentGroups": [
+        {
+          "DockedWidth": 200,
+          "SelectedChildIndex": 0,
+          "Children": [
+            {
+              "$type": "Document",
+              "DocumentIndex": 0,
+              "Title": "KP.c",
+              "DocumentMoniker": "C:\\Users\\artem\\source\\repos\\\u041A\u0423\u0420\u0421\u041E\u0412\u0410\u042F\\KP.c",
+              "RelativeDocumentMoniker": "KP.c",
+              "ToolTip": "C:\\Users\\artem\\source\\repos\\\u041A\u0423\u0420\u0421\u041E\u0412\u0410\u042F\\KP.c",
+              "RelativeToolTip": "KP.c",
+              "ViewState": "AgIAABIBAAAAAAAAAADwvzMBAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000423|",
+              "WhenOpened": "2026-12-06T10:36:28.312Z",
+              "EditorCaption": ""
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
