@@ -1,5 +1,4 @@
-﻿
-#define _CRT_SECURE_NO_WARNINGS
+﻿#define _CRT_SECURE_NO_WARNINGS
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,9 +29,7 @@ int readInputLine(char* input, int size);
 int getTime(Event event);
 int isDuplicate(Event* events, int count, Event event);
 int shouldArchive(Event* events, int count);
-int filterDuplicates(Event* buffer, int count, Event* unique);
 int writeArchive(Event* events, int count);
-void processBuffer(Event* buffer, int count, int force);
 
 // Главная функция программы
 int main(void) {
@@ -52,6 +49,7 @@ int main(void) {
     }
 
     int received = 0;
+    int uniqueCount = 0;
     int duplicates = 0;
     int archived = 0;
     int bufferCount = 0;
@@ -79,32 +77,41 @@ int main(void) {
 
         received++;
 
-        // Проверка дубликатов среди ранее полученных событий
-        if (isDuplicate(events, received - 1, event)) {
+        // Сравниваем только с сохранёнными уникальными событиями
+        if (isDuplicate(events, uniqueCount, event)) {
             duplicates++;
             continue;
         }
 
         // Сохранение уникального события
-        events[received - 1] = event;
+        events[uniqueCount] = event;
+        uniqueCount++;
 
         buffer[bufferCount] = event;
         bufferCount++;
 
         // Проверка условий архивирования
         if (shouldArchive(buffer, bufferCount)) {
-            if (writeArchive(buffer, bufferCount)) {
-                archived += bufferCount;
-                bufferCount = 0;
+            if (!writeArchive(buffer, bufferCount)) {
+                free(events);
+                free(buffer);
+                return 1;
             }
+
+            archived += bufferCount;
+            bufferCount = 0;
         }
     }
 
     // Обработка оставшихся событий после завершения ввода
     if (bufferCount > 0) {
-        if (writeArchive(buffer, bufferCount)) {
-            archived += bufferCount;
+        if (!writeArchive(buffer, bufferCount)) {
+            free(events);
+            free(buffer);
+            return 1;
         }
+
+        archived += bufferCount;
     }
 
     // Вывод итоговой статистики
@@ -175,11 +182,6 @@ int readEvent(Event* event) {
         return -1;
     }
 
-    // Проверка имени узла
-    if (strlen(event->node) == 0) {
-        return -1;
-    }
-
     // Проверка количества сообщений
     if (event->messages < 0) {
         return -1;
@@ -239,20 +241,6 @@ int shouldArchive(Event* events, int count) {
     return interval >= ARCHIVE_INTERVAL;
 }
 
-// Фильтрация повторяющихся записей в буфере
-int filterDuplicates(Event* buffer, int count, Event* unique) {
-    int uniqueCount = 0;
-
-    for (int i = 0; i < count; i++) {
-        if (!isDuplicate(unique, uniqueCount, buffer[i])) {
-            unique[uniqueCount] = buffer[i];
-            uniqueCount++;
-        }
-    }
-
-    return uniqueCount;
-}
-
 // Запись событий в архивный файл
 int writeArchive(Event* events, int count) {
     FILE* file = fopen(ARCHIVE_FILE, "a");
@@ -263,45 +251,23 @@ int writeArchive(Event* events, int count) {
     }
 
     for (int i = 0; i < count; i++) {
-        fprintf(file, "%02d:%02d %s %d %d\n",
+        if (fprintf(file, "%02d:%02d %s %d %d\n",
             events[i].h,
             events[i].m,
             events[i].node,
             events[i].messages,
-            events[i].size);
-    }
+            events[i].size) < 0) {
 
-    fclose(file);
-
-    return 1;
-}
-
-// Обработка буфера событий
-void processBuffer(Event* buffer, int count, int force) {
-    if (count == 0) {
-        return;
-    }
-
-    if (!force && !shouldArchive(buffer, count)) {
-        return;
-    }
-
-    Event* unique = (Event*)malloc(count * sizeof(Event));
-
-    if (unique == NULL) {
-        printf("Ошибка выделения памяти для фильтрации!\n");
-        return;
-    }
-
-    // Удаление дубликатов из буфера
-    int uniqueCount = filterDuplicates(buffer, count, unique);
-
-    // Запись уникальных событий в архив
-    if (uniqueCount > 0) {
-        if (writeArchive(unique, uniqueCount)) {
-            printf("В архив записано событий: %d\n", uniqueCount);
+            printf("Ошибка записи в архив!\n");
+            fclose(file);
+            return 0;
         }
     }
 
-    free(unique);
+    if (fclose(file) != 0) {
+        printf("Ошибка закрытия файла архива!\n");
+        return 0;
+    }
+
+    return 1;
 }
